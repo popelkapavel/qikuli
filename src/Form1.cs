@@ -23,9 +23,11 @@ namespace qikuli
     static string imagepath=@".";
     static Image img_wall=Image.FromFile(Path.Combine(imagepath,"wall.png"));
     static Image img_solid=Image.FromFile(Path.Combine(imagepath,"solid.png"));
+    static Image img_solidf=Image.FromFile(Path.Combine(imagepath,"solidf.png"));
     static Image img_empty=Image.FromFile(Path.Combine(imagepath,"empty.png"));
     static Image img_me=Image.FromFile(Path.Combine(imagepath,"me.png"));
     static Image img_block=Image.FromFile(Path.Combine(imagepath,"block.png"));
+    static Image img_blockf=Image.FromFile(Path.Combine(imagepath,"blockf.png"));
 //    static SoundPlayer move_sound,full_sound;
     static bool jump_1,jump_2,jump_3,jump_4;
     static bool go_up,go_down,go_left,go_right;
@@ -34,6 +36,7 @@ namespace qikuli
     static int ww=16,hh=16,scale=1,sx=0,sy=0;
     static int my_x=0,my_y=0,my_x2=0,my_y2=0;
     static bool mous,cursor=true,nomove=false;
+    static List<int> fall=new List<int>();
     static int mous_x=-1,mous_y=-1,mous_xp=0;        
     static int shift=0;
     static int tick=0;
@@ -61,8 +64,10 @@ namespace qikuli
     
     Image CharImage(char ch) {
       if(Level.IsWall(ch)) return img_wall;
-      if(Level.IsSolid(ch)) return img_solid;
-      if(Level.IsBlock(ch)) return img_block;
+      if(Level.IsSolidN(ch)) return img_solid;
+      if(Level.IsBlockN(ch)) return img_block;
+      if(Level.IsBlockF(ch)) return img_blockf;
+      if(Level.IsSolidF(ch)) return img_solidf;
       return img_empty;
     }
     char BoardXY(int x,int y) {
@@ -371,7 +376,8 @@ namespace qikuli
        case Keys.Enter|Keys.Alt:
        case Keys.Enter|Keys.Control:
        case Keys.F11:
-        ChangeMaxi();                     
+        jump_1=false;
+        ChangeMaxi();
         return true;
       }
       return base.ProcessCmdKey(ref msg, keyData);
@@ -587,13 +593,19 @@ namespace qikuli
         DrawBack();
         dirtydraw=false;
       }    
-    }        
+    }
+    static int Sgn(int x) { return x<0?-1:x>0?1:0;}
+    static bool Isec(int x,int x1,int x2) {
+      int r;
+      if(x1>x2) {r=x1;x1=x2;x2=r;}
+      return x>=x1&&x<=x2;
+    }
     private void timer1_Tick(object sender, EventArgs e) {
       tick++;
       if(start&&(go_left||go_right||go_up||go_down)) start=false;
       if(anim==0&&!start&&!stop) {        
         int x2=my_x,y2=my_y;
-        shift=0;
+        shift=0;fall.Clear();
         /*if(go_down) { y2=(my_y+1)%lvl_h;}
         else if(go_up) { y2=(my_y+lvl_h-1)%lvl_h;}
         else if(go_right) { x2=(my_x+1)%lvl_w;}
@@ -687,7 +699,26 @@ namespace qikuli
           }
           mous_xp=0;
           go_up1=go_down1=go_left1=go_right1=false;
-        }        
+        }
+          int s1=my_x,s2=my_x+shift+Sgn(shift),sr;
+          if(s2<s1) {sr=s1;s1=s2;s2=sr;}
+          for(int fx=0;fx<lvl_w;fx++)
+          for(int fy=lvl_h-2,fxy=lvl_w*fy+fx;fy>=0;fy--,fxy-=lvl_w) {
+            char fch;
+            if(Level.IsFall(board[fxy])&&Level.IsEmpty(fch=board[fxy+lvl_w])
+                &&((fx!=my_x&&fx!=x2)||(fy+1!=my_y&&fy+1!=y2)||(fx==my_x&&fy+1==my_y&&fy+2==y2))
+                &&(shift==0||!Isec(fx,s1,s2)||(fy+1!=my_y&&fy!=my_y))) {
+              fall.Add(fx);fall.Add(fy+1);
+              int f2=fy;
+              do {
+                board[fxy+lvl_w]=board[fxy];
+                fy--;fxy-=lvl_w;
+              } while(fy>=0&&Level.IsFall(fch=board[fxy]));
+              board[fxy+lvl_w]=Level.Empty;
+              fall.Add(fy+1);
+            }
+          }
+        
         if(shift!=0) {
           anim=anim_max;
           nomove=false;
@@ -702,6 +733,9 @@ namespace qikuli
           if(sound!=null) {
             sound.Play();
           }*/
+        } else if(fall.Count>0) {
+          anim=anim_max;
+          nomove=false;          
         }
       }
       if(anim>0) { //&&my_x2!=my_x||my_y2!=my_y||he_x2!=he_x||he_y2!=he_y) {
@@ -748,9 +782,20 @@ namespace qikuli
             DrawXY(gr2,CharImage(BoardXY(my_x2,my_y2+1)),my_x2*img_wall.Width,(my_y2+1)*img_wall.Height);
           }
         }
+        if(fall.Count>0) {
+          int dy=r*img_wall.Height/anim_max;
+          for(int j=0;j<fall.Count;j+=3) {
+            int fx=fall[j],fy=fall[j+1],f2=fall[j+2],fxy=fy*lvl_w+fx,xx=fx*img_wall.Width,yy;
+            DrawXY(gr2,img_empty,xx,f2*img_wall.Height);
+            for(;fy>f2;fy--,fxy-=lvl_w) {
+              yy=(fy-1)*img_wall.Height;
+              DrawXY(gr2,img_empty,xx,yy);
+              DrawXY(gr2,CharImage(board[fxy]),xx,dy+yy);
+            }
+          }
+        }
         
-        Graphics gr=this.CreateGraphics();        
-        Rectangle src=new Rectangle(),dst=new Rectangle();
+       using(Graphics gr=this.CreateGraphics()) {
         if(my_x!=my_x2||my_y!=my_y2) {
           CopyBlock(gr,my_x,my_y,1,1);  
           CopyBlock(gr,my_x2,my_y2,1,1);
@@ -761,6 +806,7 @@ namespace qikuli
             CopyBlock(gr,my_x2,my_y2+1,1,1);
           }  
         } else if(shift!=0) {
+          Rectangle src=new Rectangle(),dst=new Rectangle();
           int n=shift<0?-shift:shift,dx=shift<0?-1:1;
           if(shift<0) {
             src.X=(my_x+shift-1)*w2-1;src.Width=(-shift+1)*w2+2;
@@ -774,8 +820,12 @@ namespace qikuli
           //gr.DrawImage(bm2,dst,src,GraphicsUnit.Pixel);       
           CopyBlock(gr,my_x+(dx<0?shift-1:1),my_y,n+1,1);   
         }
-        
-        
+        if(fall.Count>0) {
+          for(int j=0;j<fall.Count;j+=3) {
+            int fx=fall[j],fy=fall[j+1],f2=fall[j+2];
+            CopyBlock(gr,fx,f2-1,1,fy-f2+2);
+          }
+        }
 
         if(r2==0) {
           my_x2=my_x;my_y2=my_y;
@@ -786,7 +836,7 @@ namespace qikuli
             gr.DrawImage(bm2,sx,sy,lvl_w*ww,lvl_h*hh);  
           }
         }
-        gr.Dispose();
+       }
         anim--;
       }
     }
@@ -880,18 +930,15 @@ XXXXXXXXXXXXXXXXXXXXXXXXXXXXX");
       }
       return block;
     }
-    public static bool IsWall(char ch) {
-      return ch=='W'||ch=='w';
-    }
-    public static bool IsSolid(char ch) {
-      return ch=='s'||ch=='S';
-    }
-    public static bool IsMy(char ch) {
-      return ch=='i'||ch=='I';
-    }
-    public static bool IsBlock(char ch) {
-      return ch=='O'||ch=='o';
-    }
+    public static bool IsWall(char ch) { return ch=='W'||ch=='w';}
+    public static bool IsFall(char ch) {return IsBlockF(ch)||IsSolidF(ch);}
+    public static bool IsSolidN(char ch) {return ch=='s'||ch=='S';}
+    public static bool IsSolidF(char ch) {return ch=='g'||ch=='G';}
+    public static bool IsSolid(char ch) {return IsSolidN(ch)||IsSolidF(ch);}
+    public static bool IsMy(char ch) { return ch=='i'||ch=='I';}
+    public static bool IsBlockN(char ch) {return ch=='O'||ch=='o';}
+    public static bool IsBlockF(char ch) {return ch=='F'||ch=='f';}
+    public static bool IsBlock(char ch) {return IsBlockN(ch)||IsBlockF(ch);}
     public static bool IsSolidOrBlock(char ch) {
       return IsSolid(ch)||IsBlock(ch);
     }

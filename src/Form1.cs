@@ -10,12 +10,13 @@ using System.Windows.Forms;
 
 namespace qikuli
 {
-  public enum UndoMode { Normal,Up,Shift}
+  public enum UndoMode { Normal,Up,Shift,Fall}
   public struct UndoItem {
     public UndoMode mode;
     public int x,y,nx,ny,shift,emptys,moves,full;
+    public char ch;
     public UndoItem Mirror(int lvl_w) {
-      return new UndoItem() {mode=mode,x=lvl_w-1-x,y=y,nx=lvl_w-1-nx,ny=ny,shift=-shift,emptys=emptys,moves=moves,full=full};
+      return new UndoItem() {mode=mode,x=lvl_w-1-x,y=y,nx=lvl_w-1-nx,ny=ny,shift=-shift,emptys=emptys,moves=moves,full=full,ch=ch};
     }
   }
   public partial class Form1 : Form {
@@ -179,10 +180,19 @@ namespace qikuli
       }
      }
     }
-    void UndoPush(UndoMode mode,int x,int y,int nx,int ny,int shift,int moves,int emptys,int full) {
+    void UndoPush(UndoMode mode,int x,int y,int nx,int ny,int shift,int moves,int emptys,int full,char ch) {
       if(undotop==0) undolvl=lvl;
-      if(undotop<undo.Count) undo.RemoveRange(undotop,undo.Count-undotop);
-      undo.Add(new UndoItem() {mode=mode,x=x,y=y,nx=nx,ny=ny,shift=shift,moves=moves,emptys=emptys,full=full});
+      if(undotop<undo.Count) {
+        if(mode==UndoMode.Fall) {
+          UndoItem u=undo[undotop];
+          if(u.mode==mode&&u.x==x&&u.y==y&&u.shift==shift) {
+            undotop++;
+            return;
+          }
+        }
+        undo.RemoveRange(undotop,undo.Count-undotop);
+      }
+      undo.Add(new UndoItem() {mode=mode,x=x,y=y,nx=nx,ny=ny,shift=shift,moves=moves,emptys=emptys,full=full,ch=ch});
       undotop=undo.Count;
     }
     void Shift(int x,int y,int shift) {
@@ -194,6 +204,15 @@ namespace qikuli
         shift+=dx;
       }
       board[idx-dx]=Level.Empty;
+    }
+    void Fall(int x,int y,int n,int dy) {
+      if(n<=0) return;
+      int off=dy*lvl_w;
+      int idx=y*lvl_w+x;
+      idx+=dy>0?-off:off*(n-1);
+      for(;n!=0;n--,idx-=off)
+        board[idx+off]=board[idx];
+      board[idx+off]=Level.Empty;
     }
     void UpdateXY(Graphics gr,int x,int y) {
       char ch=BoardXY(x,y);
@@ -210,6 +229,13 @@ namespace qikuli
        dirty=true;undos--;       
       undotop--;
       UndoItem ui=undo[undotop];
+      if(ui.mode==UndoMode.Fall) {
+        Fall(ui.x,ui.y,ui.shift,-1);
+        undos++;
+        for(int i=0;i<=ui.shift;i++) UpdateXY(null,ui.x,ui.ny+i);
+        CopyBlock(gr,ui.x,ui.ny,1,ui.shift+1);
+        continue;
+      }
       UpdateXY(gr,my_x,my_y);
       my_x2=my_x=ui.x;my_y2=my_y=ui.y;emptys=ui.emptys;moves=ui.moves;full=ui.full;
       switch(ui.mode) {
@@ -229,7 +255,7 @@ namespace qikuli
         board[my_x+(my_y)*lvl_w]=Level.Empty;
         UpdateXY(gr,my_x,my_y-1);
         break;
-       default:board[my_x+(my_y+1)*lvl_w]=Level.Block;
+       default:board[my_x+(my_y+1)*lvl_w]=ui.ch;
         UpdateXY(gr,my_x,my_y+1);
         break;
       }             
@@ -253,10 +279,17 @@ namespace qikuli
       if(undotop>=undo.Count) { redos=0;return;}
       bool dirty=false;
       Graphics gr=CreateGraphics();
-      while(redos>0&&undotop<undo.Count) {
-       dirty=true;redos--;             
+      while(undotop<undo.Count&&(redos>0||undo[undotop].mode==UndoMode.Fall)) {
+       dirty=true;redos--;
       UndoItem ui=undo[undotop];
       undotop++;
+      if(ui.mode==UndoMode.Fall) {
+        Fall(ui.x,ui.y,ui.shift,1);
+        redos++;
+        for(int i=0;i<=ui.shift;i++) UpdateXY(null,ui.x,ui.ny+i);
+        CopyBlock(gr,ui.x,ui.ny,1,ui.shift+1);
+        continue;
+      }
       UpdateXY(gr,my_x,my_y);      
       my_x2=my_x=ui.nx;my_y2=my_y=ui.ny;emptys=ui.emptys;moves=ui.moves;full=ui.full;
       switch(ui.mode) {
@@ -372,12 +405,13 @@ namespace qikuli
        case Keys.Enter|Keys.Shift:
         if(0!=(WindowState&FormWindowState.Maximized)) ChangeMaxi();
         else WindowState|=FormWindowState.Maximized;
+        jump_1=false;
         return true;
        case Keys.Enter|Keys.Alt:
        case Keys.Enter|Keys.Control:
        case Keys.F11:
-        jump_1=false;
         ChangeMaxi();
+        jump_1=false;
         return true;
       }
       return base.ProcessCmdKey(ref msg, keyData);
@@ -638,8 +672,9 @@ namespace qikuli
                 lshift=rshift=false;
                 shift=0;
                 if(y2<lvl_h-1&&Level.IsBlock(BoardXY(x2,y2+1))) {
-                  UndoPush(UndoMode.Normal,x2,y2,x2+dir,y2-1,0,moves,emptys,full);
-                  board[(y2+1)*lvl_w+x2]=Level.Empty;
+                  int xy=(y2+1)*lvl_w+x2;
+                  UndoPush(UndoMode.Normal,x2,y2,x2+dir,y2-1,0,moves,emptys,full,board[xy]);
+                  board[xy]=Level.Empty;
                   full--;
                   if(full<1) stop=true;
                 } else emptys++;
@@ -652,13 +687,14 @@ namespace qikuli
             if(lshift||rshift) {
               if(lshift) shift=-shift;
               Shift(x2,y2,shift);
-              UndoPush(UndoMode.Shift,x2,y2,x2,y2,shift,moves,emptys,full);
+              UndoPush(UndoMode.Shift,x2,y2,x2,y2,shift,moves,emptys,full,' ');
               break;
             }
             if((go_left||go_left1)&&x2>0&&Level.IsEmpty(BoardXY(x2-1,y2))) {
               if(y2<lvl_h-1&&Level.IsBlock(BoardXY(x2,y2+1))) {
-                UndoPush(UndoMode.Normal,x2,y2,x2-1,y2,0,moves,emptys,full);
-                board[(y2+1)*lvl_w+x2]=Level.Empty;
+                int xy=(y2+1)*lvl_w+x2;
+                UndoPush(UndoMode.Normal,x2,y2,x2-1,y2,0,moves,emptys,full,board[xy]);
+                board[xy]=Level.Empty;
                 full--;
                 if(full<1) stop=true;
               } else emptys++;
@@ -668,8 +704,9 @@ namespace qikuli
             }
             if((go_right||go_right1)&&x2<lvl_w-1&&Level.IsEmpty(BoardXY(x2+1,y2))) {
               if(y2<lvl_h-1&&Level.IsBlock(BoardXY(x2,y2+1))) {
-                UndoPush(UndoMode.Normal,x2,y2,x2+1,y2,0,moves,emptys,full);
-                board[(y2+1)*lvl_w+x2]=Level.Empty;
+                int xy=(y2+1)*lvl_w+x2;
+                UndoPush(UndoMode.Normal,x2,y2,x2+1,y2,0,moves,emptys,full,board[xy]);
+                board[xy]=Level.Empty;
                 full--;
                 if(full<1) stop=true;
               } else emptys++;
@@ -678,7 +715,7 @@ namespace qikuli
               break;
             }
             if((go_up||go_up1)&&y2>0&&Level.IsSolidOrBlock(BoardXY(x2,y2-1))) {
-              UndoPush(UndoMode.Up,x2,y2,x2,y2-1,0,moves,emptys,full);
+              UndoPush(UndoMode.Up,x2,y2,x2,y2-1,0,moves,emptys,full,' ');
               y2--;
               int idx=y2*lvl_w+x2;
               board[idx+lvl_w]=board[idx];
@@ -688,9 +725,10 @@ namespace qikuli
               break;
             }
             if((go_down||go_down1)&&y2<lvl_h-1&&Level.IsBlock(BoardXY(x2,y2+1))) {
-              UndoPush(UndoMode.Normal,x2,y2,x2,y2+1,0,moves,emptys,full);
+              int xy=(y2+1)*lvl_w+x2;
+              UndoPush(UndoMode.Normal,x2,y2,x2,y2+1,0,moves,emptys,full,board[xy]);
               y2++;
-              board[y2*lvl_w+x2]=Level.Empty;
+              board[xy]=Level.Empty;
               full--;
               if(full<1) stop=true;
               found=true;
@@ -716,6 +754,7 @@ namespace qikuli
               } while(fy>=0&&Level.IsFall(fch=board[fxy]));
               board[fxy+lvl_w]=Level.Empty;
               fall.Add(fy+1);
+              UndoPush(UndoMode.Fall,fx,f2+1,fx,fy+1,f2-fy,moves,emptys,full,' ');
             }
           }
         

@@ -44,63 +44,63 @@ FFFFF      FFFFF
 ----------------
 
 -04-------------
-       OO       
-OOWWWW OO WWWWOO
-OWOOSO    OSOOWO
-OWOOSO SS OSOOWO
-OWSSSO    OSSSWO
-OWOOOO    OOOOWO
-OWOOOO    OOOOWO
-OSSSSS    SSSSSO
-OWOOOO    OOOOWO
-OWOOOO    OOOOWO
-OWOOOO    OOOOWO
-O      I       O
+OOO          OOO
+OOOOO      OOOOO
+  OOOOOSSOOOOO  
+G   OOOOOOOO   G
+OG    OOOO    GO
+OOG    OO    GOO
+OWWO   I    OWWO
+OOO    OO    OOO
+OO    OOOO    OO
+O   OOOOOOOO   O
+  OOOOOWWOOOOO  
+OOOOO      OOOOO
 ----------------
 
 -05-------------
-OOOO    OOOO    
-OOOO    OOOO    
-OOOO    OOOO    
-OOOO    OOOO    
-    OOOO    OOOO
-    OOOO    OOOO
-    OOOO    OOOO
-    OOOO    OOOO
-OOOO    OOOO    
-OOOO    OOOO    
-OOOO    OOOO    
-OOOO    OOOO   I
+ GGGG      GGGG 
+GOOOOG    GOOOOG
+OOOOOOO  OOOOOOO
+OOOOOGGGGGGOOOOO
+ OOOGOOGGOOGOOO 
+  OOGOOGGOOGOO  
+   OOGGGGGGOO   
+O   OOOGGOOO   O
+OO   OOGGOO   OO
+OOO   OGGO   OOO
+OOOO   OO   OOOO
+OOOOO  I   OOOOO
 ----------------
 
 -06-------------
- OOO OOOOOO OOO 
-OOOO        OOOO
-O              O
-OWWWOWWWWWWOWWWO
-O    OOOOOO    O
-OOOO OOOOOO OOOO
-OOOO        OOOO
-O              O
-WWWWSWWWWWWSWWWW
-OSSO OOOOOO OSSO
-OO            OO
-I               
+  O  OFGGFO  O  
+ OFO  OOOO  OFO 
+OFGFO      OFGFO
+ OFO   OO   OFO 
+  O   OGGO   O  
+     OGFFGO     
+  O   OGGO   O  
+ OFO   OO   OFO 
+OFGFO      OFGFO
+ OFO  OOOO  OFO 
+  O  OGGGGO  O  
+I   OGFFFFGO    
 ----------------
 
 -07-------------
-   OOO OO OOO   
- OO   W IW   SO 
-OOWWWWWWWWWWWWOO
-OO O O OO O O OO
-OOWO OWOOWO OWOO
-OOWWWWWWWWWWWWOO
-OO O O OO O O OO
-OOWO OWOOWO OWOO
-OOWWWWWWWWWWWWOO
-OOWO OWOOWO OWOO
-OO  S      S  OO
-OSW   WSSW   WSO
+GGGGGGGGGGGGGGGG
+FFOOOOOOOOOOOOFF
+FF            FF
+FF  GGGGGGGG  FF
+FF  FFOOOOFF  FF
+FF  FF    FF  FF
+FF  FFGGG FF  FF
+FF  OOOOO FF  FF
+FF        FF  FF
+FFGGGGGGGGFF  FF
+OOOOOOOOOOOO  OO
+       I        
 ----------------
 
 -08-------------

@@ -51,7 +51,7 @@ namespace qikuli
     static int undotop=0,undolvl=0,undos=0,redos=0;
     static List<UndoItem> undo=new List<UndoItem>();
     static SortedDictionary<int,int> records=new SortedDictionary<int,int>();
-    static bool start,stop;
+    static bool start,stop,pause;
     static string help;    
     Graphics gr2;
     Bitmap bm2;
@@ -221,10 +221,14 @@ namespace qikuli
       if(!Level.IsEmpty(ch)) DrawXY(gr2,CharImage(ch),sx,sy);
       if(gr!=null) CopyBlock(gr,x,y,1,1);
     }
+    void NoGo() {
+      go_left=go_right=go_up=go_down=false;
+    }
     void Undo() {
+      NoGo();
       if(undotop<1) { undos=0;return;}
       bool dirty=false;
-      Graphics gr=CreateGraphics();
+      Graphics gr=CreateGraphics();      
       while(undos>0&&undotop>=1) {
        dirty=true;undos--;       
       undotop--;
@@ -260,6 +264,7 @@ namespace qikuli
         break;
       }             
       }
+      if(undotop+1<undo.Count&&undo[undotop+1].mode==UndoMode.Fall) pause=true;
       DrawXY(gr2,img_empty,my_x*img_wall.Width,my_y*img_wall.Height);
       DrawXY(gr2,img_me,my_x*img_wall.Width,my_y*img_wall.Height);
       CopyBlock(gr,my_x,my_y,1,1);  
@@ -276,6 +281,7 @@ namespace qikuli
       Status(lvl,moves,emptys);
     }
     void Redo() {
+      NoGo();
       if(undotop>=undo.Count) { redos=0;return;}
       bool dirty=false;
       Graphics gr=CreateGraphics();
@@ -405,13 +411,11 @@ namespace qikuli
        case Keys.Enter|Keys.Shift:
         if(0!=(WindowState&FormWindowState.Maximized)) ChangeMaxi();
         else WindowState|=FormWindowState.Maximized;
-        jump_1=false;
         return true;
        case Keys.Enter|Keys.Alt:
        case Keys.Enter|Keys.Control:
        case Keys.F11:
         ChangeMaxi();
-        jump_1=false;
         return true;
       }
       return base.ProcessCmdKey(ref msg, keyData);
@@ -492,9 +496,9 @@ namespace qikuli
         if(rep) t=1;
       }
       switch(kc) {
-        case Keys.Menu:jump_1=!up;break;  
-        case Keys.ControlKey:jump_2=!up;break;
-        case Keys.ShiftKey:jump_3=!up;break;
+        //case Keys.Menu:jump_1=!up;break;  
+        //case Keys.ControlKey:jump_2=!up;break;
+        //case Keys.ShiftKey:jump_3=!up;break;
         case Keys.Space:jump_4=!up;break;
       }
       if(rep) return;
@@ -516,6 +520,7 @@ namespace qikuli
         go_right=!up;if(up) go_right0=true;else go_right1=true;
 				break;
       }
+      jump_1=AltKey;jump_2=CtrlKey;jump_3=ShiftKey;
     }
     
     void try_key(int dx,int dy) {
@@ -570,7 +575,7 @@ namespace qikuli
         if(stop) {
           if(full==0&&lvl<level.Count-1) lvl++;
           LoadLevel(lvl);
-        } else if(start) start=false;
+        } else if(start||pause) start=pause=false;
       }
     }
     protected override void OnMouseUp(MouseEventArgs e) {
@@ -634,10 +639,19 @@ namespace qikuli
       if(x1>x2) {r=x1;x1=x2;x2=r;}
       return x>=x1&&x<=x2;
     }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    public static extern bool Beep(uint freq, uint ms);
+    [System.Runtime.InteropServices.DllImport("user32"),System.Security.SuppressUnmanagedCodeSecurity, System.Runtime.InteropServices.PreserveSig]
+    public static extern short GetKeyState(Keys key);
+    public static bool AltKey {get{ return 0!=(0x8000&GetKeyState(Keys.Menu));}}
+    public static bool CtrlKey {get{ return 0!=(0x8000&GetKeyState(Keys.ControlKey));}}
+    public static bool ShiftKey {get{ return 0!=(0x8000&GetKeyState(Keys.ShiftKey));}}
+
+
     private void timer1_Tick(object sender, EventArgs e) {
       tick++;
-      if(start&&(go_left||go_right||go_up||go_down)) start=false;
-      if(anim==0&&!start&&!stop) {        
+      if((start||pause)&&(go_left||go_right||go_up||go_down)) start=pause=false;
+      if(anim==0&&!start&&!stop&&!pause) {        
         int x2=my_x,y2=my_y;
         shift=0;fall.Clear();
         /*if(go_down) { y2=(my_y+1)%lvl_h;}
@@ -740,23 +754,24 @@ namespace qikuli
         }
           int s1=my_x,s2=my_x+shift+Sgn(shift),sr;
           if(s2<s1) {sr=s1;s1=s2;s2=sr;}
-          for(int fx=0;fx<lvl_w;fx++)
+          for(int fx=0;fx<lvl_w;fx++) {
+          bool shx=shift==0||!Isec(fx,s1,s2);
           for(int fy=lvl_h-2,fxy=lvl_w*fy+fx;fy>=0;fy--,fxy-=lvl_w) {
             char fch;
             if(Level.IsFall(board[fxy])&&Level.IsEmpty(fch=board[fxy+lvl_w])
                 &&((fx!=my_x&&fx!=x2)||(fy+1!=my_y&&fy+1!=y2)||(fx==my_x&&fy+1==my_y&&fy+2==y2))
-                &&(shift==0||!Isec(fx,s1,s2)||(fy+1!=my_y&&fy!=my_y))) {
+                &&(shx||(fy+1!=my_y&&fy!=my_y))) {
               fall.Add(fx);fall.Add(fy+1);
               int f2=fy;
               do {
                 board[fxy+lvl_w]=board[fxy];
                 fy--;fxy-=lvl_w;
-              } while(fy>=0&&Level.IsFall(fch=board[fxy]));
+              } while(fy>=0&&Level.IsFall(fch=board[fxy])&&(shx||(fy+1!=my_y&&fy!=my_y)));
               board[fxy+lvl_w]=Level.Empty;
               fall.Add(fy+1);
               UndoPush(UndoMode.Fall,fx,f2+1,fx,fy+1,f2-fy,moves,emptys,full,' ');
             }
-          }
+          }}
         
         if(shift!=0) {
           anim=anim_max;

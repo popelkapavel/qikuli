@@ -499,7 +499,7 @@ namespace qikuli
         //case Keys.Menu:jump_1=!up;break;  
         //case Keys.ControlKey:jump_2=!up;break;
         //case Keys.ShiftKey:jump_3=!up;break;
-        case Keys.Space:jump_4=!up;break;
+        //case Keys.Space:jump_4=!up;break;
       }
       if(rep) return;
       switch(kc) {
@@ -520,7 +520,7 @@ namespace qikuli
         go_right=!up;if(up) go_right0=true;else go_right1=true;
 				break;
       }
-      jump_1=AltKey;jump_2=CtrlKey;jump_3=ShiftKey;
+      jump_1=AltKey;jump_2=CtrlKey;jump_3=ShiftKey;jump_4=SpaceKey;
     }
     
     void try_key(int dx,int dy) {
@@ -646,6 +646,7 @@ namespace qikuli
     public static bool AltKey {get{ return 0!=(0x8000&GetKeyState(Keys.Menu));}}
     public static bool CtrlKey {get{ return 0!=(0x8000&GetKeyState(Keys.ControlKey));}}
     public static bool ShiftKey {get{ return 0!=(0x8000&GetKeyState(Keys.ShiftKey));}}
+    public static bool SpaceKey {get{ return 0!=(0x8000&GetKeyState(Keys.Space));}}
 
 
     private void timer1_Tick(object sender, EventArgs e) {
